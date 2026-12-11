@@ -276,7 +276,6 @@ Buenos Aires|Argentina|-34.6037|-58.3816|America/Argentina/Buenos_Aires
 Port of Spain|Trinidad and Tobago|10.6549|-61.5019|America/Port_of_Spain
 Suva|Fiji|-18.1248|178.4501|Pacific/Fiji`.split("\n").map(l => { const [n, c, la, lo, tz] = l.split("|"); return { n, c, lat: +la, lon: +lo, tz, label: n + ", " + c }; });
 
-const EXAMPLE = { name: "", date: "1990-08-15", time: "06:30", place: "Mumbai, India", lat: "19.0760", lon: "72.8777", tz: "Asia/Kolkata" };
 
 // ---------- Math helpers ----------
 const norm = a => ((a % 360) + 360) % 360;
@@ -687,7 +686,6 @@ function render(c, input, z, isExample) {
   const main = document.getElementById("results");
   main.classList.remove("fresh"); void main.offsetWidth; main.classList.add("fresh");
   main.innerHTML = `
-    ${isExample ? `<p class="notice">This is an example chart for 15 August 1990, 06:30 in Mumbai. Enter your own birth details to cast yours.</p>` : ""}
     <section class="jk-section">
       <div class="who"><h2>${isExample ? "Example chart" : title}</h2><p class="jk-meta">${esc(localStr)} · ${esc(placeStr)} · UTC ${fmtOff(z.off)}</p></div>
       <div class="keys">${keys.map(k => `<div class="key"><span class="eyebrow">${k[0]}</span><span class="v">${k[1]}</span><span class="s">${k[2]}</span></div>`).join("")}</div>
@@ -885,7 +883,6 @@ function cast(v, isExample) {
   const c = buildChart(z.utc, lat, lon);
   current = [c, v, z, isExample];
   render(c, v, z, isExample);
-  if (!isExample) try { localStorage.setItem("jk-last", JSON.stringify(v)); } catch (e) {}
 }
 
 function init() {
@@ -905,9 +902,9 @@ function init() {
   ["fLat", "fLon", "fTz"].forEach(id => $(id).addEventListener("input", () => { place.ok = true; }));
   $("birthForm").addEventListener("submit", e => { e.preventDefault(); hidePlaces(); if (!checkPlace()) return; cast(readForm(), false); if (window.innerWidth <= 900) $("results").scrollIntoView({ block: "start" }); });
   if (typeof Astronomy === "undefined") { $("results").innerHTML = '<p class="form-error">The ephemeris library did not load, so positions cannot be computed. Check your connection and reload the page.</p>'; return; }
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem("jk-last") || "null"); } catch (e) {}
-  if (saved && saved.date) { fillForm(saved); cast(saved, false); }
-  else { fillForm(EXAMPLE); cast(EXAMPLE, true); }
+  // Start blank: never prefill anyone's birth details. Also clear details that
+  // older versions of this page saved in the browser.
+  try { localStorage.removeItem("jk-last"); } catch (e) {}
+  $("results").innerHTML = '<p class="notice">Enter your birth details to cast your chart. Your chart is worked out in your browser, and your details are not saved.</p>';
 }
 init();
