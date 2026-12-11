@@ -11,7 +11,15 @@ const FRUITS = [
   ["🍊", "Orange"], ["🍓", "Strawberry"], ["🍉", "Watermelon"], ["🍍", "Pineapple"],
   ["🍐", "Pear"], ["🍑", "Peach"], ["🍒", "Cherries"], ["🥝", "Kiwi"],
   ["🍋", "Lemon"], ["🫐", "Blueberries"], ["🥥", "Coconut"],
-].map(([pic, name]) => ({ id: name, pic, name, say: name, find: `the ${name.toLowerCase()}` }));
+].map(([pic, name]) => ({ id: name, pic, name, say: name, find: `the ${name.toLowerCase()}`, many: /s$/.test(name) }));
+
+// Pictures are Noto Emoji SVGs (Apache 2.0), so they stay sharp at any size and
+// look the same on every device. If one can't load, the device's own emoji shows instead.
+const NOTO = "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@v2.047/svg/emoji_u";
+function emo(ch) {
+  const code = [...ch].map(c => c.codePointAt(0)).filter(c => c !== 0xfe0f).map(c => c.toString(16)).join("_");
+  return `<img src="${NOTO}${code}.svg" alt="" draggable="false" data-e="${ch}" onerror="this.replaceWith(this.dataset.e)">`;
+}
 
 // Shapes are drawn as SVG so they look the same on every device.
 const SHAPE_PATHS = {
@@ -56,7 +64,7 @@ const NUMBERS = NUMBER_WORDS.slice(1).map((word, i) => ({
 }));
 
 const TOPICS = {
-  fruits:  { title: "Fruits", items: FRUITS,   color: "#FF7A6B", tile: "🍓" },
+  fruits:  { title: "Fruits", items: FRUITS,   color: "#FF7A6B", tile: emo("🍓") },
   shapes:  { title: "Shapes", items: SHAPES,   color: "#3CC6A0", tile: SHAPES[2].svg },
   letters: { title: "ABC",    items: LETTERS,  color: "#4FA3F7", tile: '<span class="kl-tile-glyph">Aa</span>' },
   numbers: { title: "123",    items: NUMBERS,  color: "#FFC233", tile: '<span class="kl-tile-glyph">123</span>' },
@@ -73,15 +81,17 @@ function sayFor(topic, item) {
 function findPrompt(topic, item) {
   if (topic === "letters") return { text: `Where is ${item.ch}?`, say: `Where is the letter ${letterSpoken(item)}?` };
   if (topic === "numbers") return { text: `Where is ${item.n}?`, say: `Where is number ${item.word}?` };
-  return { text: `Where is ${item.find}?`, say: `Where is ${item.find}?` };
+  const q = `Where ${item.many ? "are" : "is"} ${item.find}?`;
+  return { text: q, say: q };
 }
+const thatIs = item => item.many ? "Those are" : "That's";
 function nameFor(topic, item) {
   if (topic === "letters") return letterSpoken(item);
   if (topic === "numbers") return item.word;
   return item.find;
 }
 function picHTML(topic, item, size) {
-  if (topic === "fruits") return `<span class="kl-emoji ${size}" aria-hidden="true">${item.pic}</span>`;
+  if (topic === "fruits") return `<span class="kl-emoji ${size}" aria-hidden="true">${emo(item.pic)}</span>`;
   if (topic === "shapes") return `<span class="kl-pic ${size}">${item.svg}</span>`;
   if (topic === "letters") return `<span class="kl-letter ${size}" style="--h:${item.hue}" aria-hidden="true">${item.ch}<small>${item.ch.toLowerCase()}</small></span>`;
   return `<span class="kl-digit ${size}" style="--h:${item.hue}" aria-hidden="true">${item.n}</span>`;
@@ -200,11 +210,11 @@ function renderLearn() {
               : state.topic === "numbers" ? `${item.n}, ${item.word}` : item.name;
   let extra = "", caption;
   if (state.topic === "letters") {
-    const pic = item.pic.startsWith("<svg") ? `<span class="kl-pic sm">${item.pic}</span>` : `<span class="kl-emoji sm" aria-hidden="true">${item.pic}</span>`;
+    const pic = item.pic.startsWith("<svg") ? `<span class="kl-pic sm">${item.pic}</span>` : `<span class="kl-emoji sm" aria-hidden="true">${emo(item.pic)}</span>`;
     extra = `<div class="kl-word-pic">${pic}</div>`;
     caption = `<b style="color:hsl(${item.hue} 75% 45%)">${item.word[0]}</b>${item.word.slice(1)}`;
   } else if (state.topic === "numbers") {
-    extra = `<div class="kl-count" style="--cols:${Math.min(item.n, 5)}">${Array.from({ length: item.n }, () => `<span class="kl-counter" aria-hidden="true">${item.counter[0]}</span>`).join("")}</div>`;
+    extra = `<div class="kl-count" style="--cols:${Math.min(item.n, 5)}">${Array.from({ length: item.n }, () => `<span class="kl-counter in" aria-hidden="true">${emo(item.counter[0])}</span>`).join("")}</div>`;
     caption = `${item.n} ${item.n === 1 ? item.counter[1] : item.counter[2]}`;
   } else {
     caption = item.name;
@@ -219,7 +229,7 @@ function renderLearn() {
       <button type="button" class="kl-arrow next" data-step="1" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <div class="kl-dots" aria-hidden="true">${t.items.map((_, i) => `<i class="${i === state.index ? "on" : ""}"></i>`).join("")}</div>
     </div>`;
-  sayItem();
+  bounce(view.querySelector(".kl-card-main"));
 }
 
 function sayItem() {
@@ -227,19 +237,19 @@ function sayItem() {
   clearTimers();
   bounce(view.querySelector(".kl-card-main"));
   if (state.topic !== "numbers") { speak(sayFor(state.topic, item)); return; }
-  // Numbers: say the number, then count the animals as each one pops in.
+  // Numbers: say the number, then count the animals, lighting each one up in turn.
   const bits = [...view.querySelectorAll(".kl-counter")];
-  bits.forEach(b => b.classList.remove("in", "lit"));
+  bits.forEach(b => b.classList.remove("lit"));
   speak(item.word);
   const talking = soundOn && synth && synth.getVoices().length > 0;
   const step = talking ? 0 : 450;
   bits.forEach((b, i) => {
-    const show = () => { b.classList.add("in"); bits.forEach(x => x.classList.remove("lit")); b.classList.add("lit"); };
+    const show = () => { bits.forEach(x => x.classList.remove("lit")); b.classList.add("lit"); };
     if (step) later(show, 500 + i * step);
     else speak(NUMBER_WORDS[i + 1], { queue: true, rate: 0.95, onstart: show });
   });
-  // Safety net in case the browser never reports speech starting.
-  later(() => bits.forEach(b => b.classList.add("in")), 1200 + item.n * 900);
+  // Clear the highlight once counting is over (or if speech never reports starting).
+  later(() => bits.forEach(b => b.classList.remove("lit")), 1500 + item.n * 900);
   if (talking) speak(`${item.word} ${item.n === 1 ? item.counter[1] : item.counter[2]}!`, { queue: true });
 }
 
@@ -250,7 +260,7 @@ function step(d) {
   renderLearn();
 }
 
-function newRound() {
+function newRound(ask = false) {
   const t = TOPICS[state.topic];
   const choices = t.items.length >= 3 ? 3 : t.items.length;
   const prev = state.round && state.round.answer.id;
@@ -258,10 +268,10 @@ function newRound() {
   const answer = pool[Math.floor(Math.random() * pool.length)];
   const others = shuffle(t.items.filter(i => i.id !== answer.id)).slice(0, choices - 1);
   state.round = { answer, options: shuffle([answer, ...others]), done: false };
-  renderFind();
+  renderFind(ask);
 }
 
-function renderFind() {
+function renderFind(ask) {
   const { answer, options } = state.round;
   const p = findPrompt(state.topic, answer);
   view.innerHTML = `
@@ -274,7 +284,7 @@ function renderFind() {
         `<button type="button" class="kl-option" data-id="${o.id}" aria-label="${state.topic === "letters" ? o.ch : state.topic === "numbers" ? o.n : o.name}">${picHTML(state.topic, o, "md")}</button>`).join("")}
       </div>
     </div>`;
-  later(() => speak(p.say), 250);
+  if (ask) later(() => speak(p.say), 250);
 }
 
 function choose(btn) {
@@ -286,12 +296,12 @@ function choose(btn) {
     btn.classList.add("right");
     view.querySelectorAll(".kl-option").forEach(b => { if (b !== btn) b.classList.add("fade"); });
     cheer(); confetti();
-    speak(`Yay! That's ${nameFor(state.topic, r.answer)}!`);
-    later(newRound, 2300);
+    speak(`Yay! ${thatIs(r.answer)} ${nameFor(state.topic, r.answer)}!`);
+    later(() => newRound(true), 2300);
   } else {
     boop();
     bounce(btn, "wiggle");
-    speak(`That's ${nameFor(state.topic, picked)}. ${findPrompt(state.topic, r.answer).say}`);
+    speak(`${thatIs(picked)} ${nameFor(state.topic, picked)}. ${findPrompt(state.topic, r.answer).say}`);
   }
 }
 
@@ -311,6 +321,11 @@ function fromHash() {
   state.mode = mode === "find" ? "find" : "learn";
   state.index = 0; state.round = null;
   render();
+  // On phones the site header pushes the stage down; bring the whole stage on screen.
+  if (state.topic && innerWidth <= 640 && !document.documentElement.classList.contains("kl-playing")) {
+    const top = $("stage").getBoundingClientRect().top;
+    if (Math.abs(top) > 4) scrollTo({ top: scrollY + top - 6, behavior: reduceMotion ? "auto" : "smooth" });
+  }
 }
 function go(topic, mode = "learn") {
   const h = topic ? `#${topic}${mode === "find" ? "/find" : ""}` : "";
