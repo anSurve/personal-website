@@ -21,7 +21,7 @@ frontend/
   blog/                   blog list + single post pages
   guestbook/              guestbook form + entries
   apps/                   landing page for small client-side apps (add more here)
-    astrology/            Janma Kundali: Vedic birth chart + readings, computed in-browser
+    astrology/            Astrology: Vedic birth chart + readings, computed in-browser
     anatomy/              3D bones + muscles explorer (three.js, BodyParts3D models)
     circulation/          3D heart, arteries, veins + hormone routes (reuses anatomy's bones.glb)
     agentic-ai/           12-lesson interactive course on AI agents (vanilla JS + SVG, no model calls)

@@ -1,4 +1,4 @@
-/* Janma Kundali app styles. Everything is scoped under .jk so it can't leak
+/* Astrology app styles. Everything is scoped under .jk so it can't leak
    into the site header/footer, and the site's global main/h1/button/input
    rules are reset where they'd otherwise bleed in. Neutrals come from the
    site's tokens (style.css) so light/dark mode matches; the saffron accent
