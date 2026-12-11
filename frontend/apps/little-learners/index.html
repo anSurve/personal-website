@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Little Learners - Aniket Surve</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ctext x='32' y='43' font-family='Arial' font-size='28' font-weight='700' fill='white' text-anchor='middle'%3EAS%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/style.css" />
+  <link rel="stylesheet" href="little-learners.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a class="site-title" href="../../index.html">
+        <span class="avatar brand-mark">AS</span>
+        Aniket Surve
+      </a>
+      <nav class="site-nav">
+        <a href="../../index.html">Home</a>
+        <a href="../../blog/index.html">Blog</a>
+        <a href="../../guestbook/index.html">Guestbook</a>
+        <a href="../index.html" class="active">Apps</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="kl">
+    <div class="kl-wrap">
+      <p class="kl-back"><a href="../index.html">&larr; Back to apps</a></p>
+
+      <div id="stage" class="kl-stage">
+        <!-- Shown only in play mode (full screen). Press and hold so a baby's tap can't close it. -->
+        <button type="button" id="exitPlay" class="kl-exit" aria-label="Hold to leave full screen">
+          <span class="kl-exit-ring" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          <span class="kl-exit-label">Hold</span>
+        </button>
+
+        <div class="kl-bar">
+          <button type="button" id="homeBtn" class="kl-icon-btn" aria-label="All topics" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+          </button>
+          <h1 id="title">Little Learners</h1>
+          <div class="kl-modes" id="modes" role="tablist" aria-label="Mode" hidden>
+            <button type="button" role="tab" id="modeLearn" aria-selected="true">Learn</button>
+            <button type="button" role="tab" id="modeFind" aria-selected="false">Find it</button>
+          </div>
+          <div class="kl-tools">
+            <button type="button" id="soundBtn" class="kl-icon-btn" aria-pressed="true" aria-label="Sound on">
+              <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+              <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 10l4 4M21 10l-4 4"/></svg>
+            </button>
+            <button type="button" id="playBtn" class="kl-icon-btn" aria-label="Full screen play mode">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="view" class="kl-view" aria-live="polite"></div>
+      </div>
+
+      <p class="kl-note">Made for little ones with a grown-up nearby. Tap a picture to hear its name. <strong>Full screen</strong> hides the rest of the site so small hands can't tap away; press and hold the corner button to leave it.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>&copy; <span id="year"></span> Aniket Surve</span>
+      <div class="social-links">
+        <a href="https://github.com/anSurve" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">GH</a>
+        <a href="https://www.linkedin.com/in/aniket-surve/" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn">in</a>
+        <a href="mailto:aniket.surve.jobs@gmail.com" aria-label="Email" title="Email">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <polyline points="2 7 12 13 22 7"></polyline>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+  <script src="little-learners.js"></script>
+  <script src="../../js/config.js"></script>
+  <script src="../../js/auth.js"></script>
+</body>
+</html>
