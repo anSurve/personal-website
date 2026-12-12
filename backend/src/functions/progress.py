@@ -2,11 +2,13 @@ import json
 import re
 from datetime import datetime, timezone
 
+import dry_days
 from lib.dynamo import get_table
 from lib.response import response
 
 # Apps allowed to store progress, and the shape of what they may store.
-APPS = {"agentic-ai"}
+#   dry-days: days without a drink, as a map of date -> "dry" | "drank" (see dry_days.py)
+APPS = {"agentic-ai", "dry-days"}
 ITEM_ID = re.compile(r"^[a-z0-9-]{1,40}$")
 MAX_VISITED = 100
 
@@ -38,6 +40,8 @@ def handler(event, context):
 
     table = get_table("PROGRESS_TABLE")
     key = {"userId": user_id, "app": app}
+    if app == dry_days.APP:
+        return dry_days.handle(event, table, key)
     try:
         current = table.get_item(Key=key).get("Item") or {}
     except Exception as err:

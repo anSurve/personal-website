@@ -26,6 +26,7 @@ frontend/
     circulation/          3D heart, arteries, veins + hormone routes (reuses anatomy's bones.glb)
     agentic-ai/           12-lesson interactive course on AI agents (vanilla JS + SVG, no model calls)
     little-learners/      fruits, shapes, ABC and 123 for babies, read aloud (Web Speech API)
+    dry-days/             signed-in only: mark days dry or not, $10 saved/spent per day (progress app "dry-days")
 scripts/
   add_post.py             admin CLI to write a blog post directly into DynamoDB
   add_song.py             admin CLI to upload a song to S3 and update songs/manifest.json
