@@ -1,0 +1,55 @@
+name: Deploy frontend
+
+on:
+  push:
+    branches: [master]
+    paths: ["frontend/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # short-lived AWS credentials via OIDC
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+env:
+  BUCKET: aniketsurve-personal-website
+  DISTRIBUTION_ID: E2V5J053BU9KST
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check key pages exist
+        run: |
+          for f in index.html 404.html js/config.js apps/index.html; do
+            test -s "frontend/$f" || { echo "::error::frontend/$f is missing or empty"; exit 1; }
+          done
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      # songs/ exists only in the bucket; without the exclude, --delete would wipe it.
+      - name: Sync to S3
+        run: >
+          aws s3 sync frontend "s3://$BUCKET" --delete --exclude "songs/*"
+          --cache-control "no-cache" --no-progress
+
+      - name: Clear CloudFront cache
+        run: |
+          id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" \
+            --paths "/*" --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$id"
+
+      - name: Check the live site
+        run: curl -fsS --retry 5 --retry-all-errors -o /dev/null https://aniketsurve.com/

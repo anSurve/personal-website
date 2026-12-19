@@ -46,6 +46,32 @@ guestbook).
 - [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html)
 - Python 3.12+ (for the Lambda code and the admin script)
 
+## Automatic deploys (GitHub Actions)
+
+Pushing to `master` deploys whatever changed:
+
+- `frontend/**` -> `.github/workflows/deploy-frontend.yml` (S3 sync, then
+  CloudFront invalidation)
+- `backend/**` -> `.github/workflows/deploy-backend.yml` (`sam build`, `sam deploy`)
+
+Either can also be run by hand from the repo's Actions tab. If one push changes
+both, the two run side by side, so push backend changes first when the frontend
+depends on them.
+
+No AWS keys are stored in GitHub. The workflows assume the IAM role defined in
+`infra/github-deploy.yaml`, which accepts only this repo's `master` branch; its
+ARN is in the `AWS_DEPLOY_ROLE_ARN` Actions variable. The role can't delete the
+tables, user pool, site bucket or distribution, or change `songs/`. If a deploy
+fails with `AccessDenied` after adding a new kind of AWS resource, extend the
+role and redeploy it with admin credentials:
+
+```bash
+aws cloudformation deploy --stack-name github-deploy-personal-website --region us-east-1 --template-file infra/github-deploy.yaml --capabilities CAPABILITY_NAMED_IAM
+```
+
+The sections below are the manual equivalent. Deploy only from an up-to-date
+`master`, or the next automatic deploy will undo your changes.
+
 ## Deploy the backend
 
 `FrontendBucketName` and `CorsAllowOrigin` both have defaults set directly in

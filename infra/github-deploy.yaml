@@ -1,0 +1,184 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Lets GitHub Actions on this repo's master branch deploy the website with
+  short-lived credentials (OIDC). Deployed by hand with admin credentials,
+  never by the workflows themselves.
+
+Parameters:
+  GitHubSubject:
+    Type: String
+    Default: repo:anSurve@22197049/personal-website@1378757158:ref:refs/heads/master
+    Description: Exact OIDC subject allowed to deploy (immutable owner and repo ids).
+  SiteStackName:
+    Type: String
+    Default: aniketsurve-website
+  SiteBucket:
+    Type: String
+    Default: aniketsurve-personal-website
+  ArtifactBucket:
+    Type: String
+    Default: aws-sam-cli-managed-default-samclisourcebucket-eallvva18ohu
+  DistributionId:
+    Type: String
+    Default: E2V5J053BU9KST
+  UserPoolId:
+    Type: String
+    Default: us-east-1_PAP0ujLfH
+  HostedZoneId:
+    Type: String
+    Default: Z01075611OYA1TZ92U1TC
+
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      # Must not start with SiteStackName, or the role could edit itself.
+      RoleName: github-deploy-personal-website
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: Stack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResource
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:DescribeStacks
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:GetTemplate
+                  - cloudformation:ListStackResources
+                Resource:
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${SiteStackName}/*"
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31"
+              - Sid: ReadOnlyLookups
+                Effect: Allow
+                Action:
+                  - cloudformation:GetTemplateSummary
+                  - cognito-idp:DescribeUserPoolDomain
+                  - route53:GetChange
+                Resource: "*"
+              - Sid: Artifacts
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:ListBucket, s3:GetBucketLocation]
+                Resource:
+                  - !Sub "arn:aws:s3:::${ArtifactBucket}"
+                  - !Sub "arn:aws:s3:::${ArtifactBucket}/*"
+              - Sid: SiteBucket
+                Effect: Allow
+                Action: s3:*
+                Resource:
+                  - !Sub "arn:aws:s3:::${SiteBucket}"
+                  - !Sub "arn:aws:s3:::${SiteBucket}/*"
+              - Sid: Functions
+                Effect: Allow
+                Action: lambda:*
+                Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${SiteStackName}-*"
+              - Sid: Tables
+                Effect: Allow
+                Action:
+                  - dynamodb:CreateTable
+                  - dynamodb:Describe*
+                  - dynamodb:ListTagsOfResource
+                  - dynamodb:TagResource
+                  - dynamodb:UntagResource
+                  - dynamodb:UpdateContinuousBackups
+                  - dynamodb:UpdateTable
+                  - dynamodb:UpdateTimeToLive
+                Resource: !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${SiteStackName}-*"
+              - Sid: Api
+                Effect: Allow
+                Action: apigateway:*
+                Resource:
+                  - !Sub "arn:aws:apigateway:${AWS::Region}::/restapis"
+                  - !Sub "arn:aws:apigateway:${AWS::Region}::/restapis/*"
+                  - !Sub "arn:aws:apigateway:${AWS::Region}::/tags/*"
+              - Sid: SignIn
+                Effect: Allow
+                Action: cognito-idp:*
+                Resource: !Sub "arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${UserPoolId}"
+              - Sid: Cdn
+                Effect: Allow
+                Action: cloudfront:*
+                Resource:
+                  - !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistributionId}"
+                  - !Sub "arn:aws:cloudfront::${AWS::AccountId}:cache-policy/*"
+                  - !Sub "arn:aws:cloudfront::${AWS::AccountId}:function/${SiteStackName}-*"
+              - Sid: Dns
+                Effect: Allow
+                Action:
+                  - route53:ChangeResourceRecordSets
+                  - route53:GetHostedZone
+                  - route53:ListResourceRecordSets
+                Resource: !Sub "arn:aws:route53:::hostedzone/${HostedZoneId}"
+              - Sid: FunctionRoles
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:DeleteRolePolicy
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListRolePolicies
+                  - iam:PutRolePolicy
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:UpdateRole
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/${SiteStackName}-*"
+              - Sid: FunctionRoleManagedPolicies
+                Effect: Allow
+                Action: [iam:AttachRolePolicy, iam:DetachRolePolicy]
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/${SiteStackName}-*"
+                Condition:
+                  ArnEquals:
+                    iam:PolicyARN: arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+              - Sid: PassFunctionRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/${SiteStackName}-*"
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: lambda.amazonaws.com
+              # Backstops: a bad commit can't delete accounts, data, songs or the site.
+              - Sid: NeverDeleteData
+                Effect: Deny
+                Action:
+                  - cloudfront:DeleteDistribution
+                  - cognito-idp:AdminDeleteUser
+                  - cognito-idp:DeleteUserPool
+                  - dynamodb:DeleteTable
+                  - s3:DeleteBucket
+                Resource: "*"
+              - Sid: NeverTouchSongs
+                Effect: Deny
+                Action: [s3:DeleteObject, s3:DeleteObjectVersion, s3:PutObject]
+                Resource: !Sub "arn:aws:s3:::${SiteBucket}/songs/*"
+
+Outputs:
+  DeployRoleArn:
+    Description: Set as the AWS_DEPLOY_ROLE_ARN Actions variable on the GitHub repo
+    Value: !GetAtt DeployRole.Arn
